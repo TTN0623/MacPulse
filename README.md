@@ -31,7 +31,7 @@ App tự dò cảm biến và số quạt của từng máy. Bản hiện tại 
 | Tiến trình | Xếp theo CPU hoặc RAM, gộp theo ứng dụng; chuột phải để thoát hoặc ghim sang tab Tác vụ |
 | Tác vụ | Phiên Claude Code đang làm gì (model, công cụ đang chạy), việc dựng video kèm % và giờ xong dự kiến |
 | Quạt | Tự động như macOS; Thông minh tăng quạt khi chip vượt ngưỡng (mức Êm, Cân bằng, Mát); Thủ công |
-| Hẹn giờ | Giữ máy thức; ngủ hoặc tắt máy theo giờ hẹn hoặc khi hết việc, có đếm ngược 60 giây |
+| Hẹn giờ | Giữ máy thức; gập màn hình vẫn chạy (bật tắt được, cần helper); ngủ hoặc tắt máy theo giờ hẹn hoặc khi hết việc, có đếm ngược 60 giây |
 
 Ngưỡng nhiệt và các mức quạt dựa trên [bản nghiên cứu nhiệt độ](docs/nhiet-do-m4pro.md), có kèm số đo thực tế.
 

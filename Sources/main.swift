@@ -150,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         fan.releaseOnQuit()
+        power.releaseOnQuit()
     }
 
     @objc private func togglePopover() {

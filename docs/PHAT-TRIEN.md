@@ -22,6 +22,7 @@ Thanh kéo tính theo khoảng quạt của máy: 0% là 2.317 vòng/phút (mứ
 - Giữ máy thức dùng IOPMAssertion (`pmset -g assertions` sẽ thấy "MacPulse keep-awake"). App tắt là khóa tự nhả.
 - Khi xong việc: hết tác vụ ở tab Tác vụ và không ai đụng chuột/bàn phím trong N phút (mặc định 10) thì tắt.
 - Trước khi tắt luôn có bảng đếm ngược 60 giây.
+- Gập màn hình vẫn chạy (chỉ máy xách tay): công tắc ở tab Hẹn giờ, độc lập với "Giữ máy luôn thức". App ghi `lid <unix>` vào `power-request` mỗi 5 giây; helper (root) thấy nhịp còn mới (dưới 20 giây) thì chạy `pmset -a disablesleep 1`, hết nhịp (tắt công tắc, thoát app, app treo) thì `disablesleep 0`. Helper ghi dấu `lid-held` để lần khởi động sau tự trả lại nếu bị kill giữa chừng; gỡ helper cũng trả lại. Tới giờ ngủ theo hẹn, app tắt công tắc rồi mới `pmset sleepnow`. Xem trạng thái: `pmset -g | grep SleepDisabled`.
 - Ngủ: `pmset sleepnow`. Tắt máy: nhờ System Events tắt như menu Apple (cần cho phép trong Quyền riêng tư › Tự động hóa); nếu có app chặn quá 3 phút thì helper cho máy ngủ.
 - Thử mà không tắt thật: chạy `MACPULSE_DRYRUN=1 ~/Applications/MacPulse.app/Contents/MacOS/MacPulse`.
 

@@ -187,6 +187,7 @@ struct TasksTab: View {
 struct PowerTab: View {
     @EnvironmentObject var power: PowerManager
     @EnvironmentObject var tracker: TaskTracker
+    @EnvironmentObject var fan: FanController
     @StateObject private var pickTime = ViewState(Date().addingTimeInterval(3600))
 
     private var fallbackReady: Bool { FileManager.default.isWritableFile(atPath: PowerManager.powerRequestPath) }
@@ -210,11 +211,13 @@ struct PowerTab: View {
                             .toggleStyle(.checkbox).font(.callout)
                             .disabled(!power.keepAwake)
                         if SystemInfo.isLaptop {
-                            Text("Gập nắp thì máy vẫn ngủ, trừ khi đang cắm sạc và nối màn hình ngoài.")
+                            Text("Gập nắp thì máy vẫn ngủ, trừ khi bật mục bên dưới.")
                                 .font(.caption2).foregroundStyle(.tertiary)
                         }
                     }
                 }
+
+                if SystemInfo.isLaptop { lidCard }
 
                 Card {
                     VStack(alignment: .leading, spacing: 10) {
@@ -262,6 +265,36 @@ struct PowerTab: View {
                     .font(.caption2).foregroundStyle(.tertiary)
             }
             .padding(12)
+        }
+    }
+
+    private var lidReady: Bool { fan.helperInstalled && !fan.helperOutdated }
+
+    private var lidCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: $power.lidClosedAwake) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Gập màn hình vẫn chạy").font(.headline)
+                        Text("Gập nắp thì màn hình tắt, máy vẫn chạy tiếp, cắm sạc hay dùng pin đều được.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .toggleStyle(.switch)
+                .disabled(!lidReady)
+                if lidReady {
+                    Text("Máy bỏ trong cặp có thể nóng và hao pin. Tắt công tắc hoặc thoát MacPulse là máy ngủ bình thường khi gập nắp.")
+                        .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    HStack {
+                        Text(fan.helperInstalled ? "Cần cập nhật helper để dùng." : "Cần cài helper (hỏi mật khẩu một lần).")
+                            .font(.caption2).foregroundStyle(.orange)
+                        Spacer()
+                        Button(fan.helperInstalled ? "Cập nhật" : "Cài helper") { fan.installHelper() }
+                            .controlSize(.small).disabled(fan.busy)
+                    }
+                }
+            }
         }
     }
 

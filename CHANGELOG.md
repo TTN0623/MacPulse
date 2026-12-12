@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 1.1.0
+
+- Tab Hẹn giờ: công tắc "Gập màn hình vẫn chạy". Gập nắp thì màn hình tắt, máy vẫn chạy tiếp, cắm sạc hay dùng pin đều được; tắt công tắc là gập nắp máy ngủ như thường. Cần helper bản mới (bấm Cập nhật ngay trong thẻ). Thoát MacPulse hoặc app treo quá 20 giây thì máy tự trở lại bình thường.
+
 ## 1.0.2
 
 - Tab Tác vụ: khi có phiên Claude mở mà chưa phiên nào đang làm, dòng trên cùng ghi số phiên đang mở thay cho "Không có tác vụ nào đang chạy".

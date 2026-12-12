@@ -3,6 +3,8 @@
 //   "auto"                                  -> trả quạt cho macOS
 //   "manual <phần trăm> <unix>"             -> giữ quạt ở mức đó
 //   "smart <bắt đầu °C> <tối đa °C> <unix>" -> macOS điều khiển, helper chỉ tăng quạt khi chip vượt ngưỡng
+// File power-request: "lid <unix>" (app ghi lại mỗi 5 giây) -> gập nắp máy vẫn chạy (pmset disablesleep).
+// Quá 20 giây không có nhịp mới (app tắt hoặc treo) thì trả lại, để máy trong cặp không chạy mãi.
 // An toàn: yêu cầu manual/smart cũ hơn 20 giây (app đã tắt hoặc treo) thì về auto.
 // Thủ công: chip từ 110°C thì quạt không chạy dưới 50% (macOS ở auto chỉ chạy ~45% khi 114°C),
 // nguội dưới 100°C thì trả lại đúng mức người dùng đặt.
@@ -14,6 +16,8 @@ let powerPath = "/Library/Application Support/MacPulse/power-request"
 let helperUpdateRequestPath = "/Library/Application Support/MacPulse/helper-update-request"
 let autoUpdateFlagPath = "/Library/Application Support/MacPulse/helper-auto-update"
 let selfPath = "/Library/PrivilegedHelperTools/com.tai.macpulse.fanhelper"
+// Có file này nghĩa là helper đang giữ disablesleep; lần chạy sau (sau khi bị kill) thấy nó thì tự trả lại.
+let lidMarkerPath = "/Library/Application Support/MacPulse/lid-held"
 // Khóa công khai Ed25519 của MacPulse, phải khớp MPUpdatePublicKey trong Info.plist.
 // Gắn cứng ở đây (file root) chứ không đọc từ app, vì app nằm ở chỗ người dùng sửa được.
 let updatePublicKey = "kbC51KqEO8gdfyaFoenvnlHvJjLgRwpg1x/uOQK/5Rg="
@@ -169,6 +173,31 @@ if (0..<fanCount).contains(where: { smc.number("F\($0)Md") == 1 }) { controlling
 
 log("Khởi động: \(fanCount) quạt, khóa Ftst: \(hasUnlockKey ? "có" : "không"), \(cpuKeys.count) cảm biến CPU, \(gpuKeys.count) cảm biến GPU")
 
+// MARK: Gập nắp máy vẫn chạy
+var lidHeld = FileManager.default.fileExists(atPath: lidMarkerPath)   // còn dấu cũ: vòng đầu sẽ trả lại nếu app không xin
+var lastLid: Double?
+
+func setDisableSleep(_ on: Bool) -> Bool {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+    p.arguments = ["-a", "disablesleep", on ? "1" : "0"]
+    do { try p.run(); p.waitUntilExit() } catch { return false }
+    return p.terminationStatus == 0
+}
+
+func checkLidRequest() {
+    // Nội dung dở dang (không đủ dòng) thì giữ yêu cầu trước, tránh nhả nhầm lúc app đang ghi.
+    if let text = try? String(contentsOfFile: powerPath, encoding: .utf8), text.hasSuffix("\n") {
+        let parts = text.split(whereSeparator: { $0 == " " || $0 == "\n" })
+        lastLid = parts.count >= 2 && parts[0] == "lid" ? Double(parts[1]) : nil
+    }
+    let want = lastLid.map { Date().timeIntervalSince1970 - $0 <= staleAfter } ?? false
+    guard want != lidHeld, setDisableSleep(want) else { return }
+    lidHeld = want
+    if want { FileManager.default.createFile(atPath: lidMarkerPath, contents: nil) } else { try? FileManager.default.removeItem(atPath: lidMarkerPath) }
+    log(want ? "Gập nắp vẫn chạy: bật" : "Gập nắp vẫn chạy: tắt")
+}
+
 let sigQueue = DispatchQueue(label: "signals")
 var sources: [DispatchSourceSignal] = []
 for sig in [SIGTERM, SIGINT] {
@@ -177,6 +206,7 @@ for sig in [SIGTERM, SIGINT] {
     src.setEventHandler {
         DispatchQueue.main.async {
             if controlling { resetToAuto("helper dừng") }
+            if lidHeld { _ = setDisableSleep(false); try? FileManager.default.removeItem(atPath: lidMarkerPath) }
             exit(0)
         }
     }
@@ -344,6 +374,7 @@ let timer = DispatchSource.makeTimerSource(queue: .main)
 timer.schedule(deadline: .now(), repeating: 1)
 timer.setEventHandler {
     checkPowerRequest()
+    checkLidRequest()
     if tickAll % 3 == 0 { checkHelperUpdate() }
     tickAll += 1
     let req = readRequest()

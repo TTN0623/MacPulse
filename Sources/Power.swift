@@ -24,6 +24,10 @@ final class PowerManager: ObservableObject {
     @Published var allowDisplaySleep = false {
         didSet { applyAssertion(); save() }
     }
+    /// Gập nắp máy vẫn chạy, màn hình tắt, cắm sạc hay không đều được. Cần helper (pmset disablesleep chỉ root chạy được).
+    @Published var lidClosedAwake = false {
+        didSet { applyLid(); save() }
+    }
     @Published private(set) var plan: OffPlan = .none
     @Published private(set) var deadline: Date?           // hẹn giờ: lúc sẽ tắt
     @Published private(set) var countdownEnd: Date?       // khi xong việc: lúc sẽ tắt (nil khi còn việc)
@@ -48,6 +52,7 @@ final class PowerManager: ObservableObject {
 
     private var assertion: IOPMAssertionID = 0
     private var ticker: Timer?
+    private var lidBeat: Timer?
     private var lastBusy = Date()
     private var panel: NSPanel?
     private weak var tracker: TaskTracker?
@@ -60,6 +65,7 @@ final class PowerManager: ObservableObject {
         allowDisplaySleep = defaults.bool(forKey: "power.allowDisplaySleep")
         action = OffAction(rawValue: defaults.string(forKey: "power.action") ?? "") ?? .sleep
         idleMinutes = defaults.object(forKey: "power.idleMinutes") as? Double ?? 10
+        lidClosedAwake = defaults.bool(forKey: "power.lidClosedAwake")
         // Khôi phục hẹn giờ khi app mở lại (ví dụ sau khi cập nhật); giờ hẹn đã qua thì bỏ, không tắt đột ngột.
         let savedPlan = OffPlan(rawValue: defaults.string(forKey: "power.plan") ?? "") ?? .none
         let savedDeadline = defaults.object(forKey: "power.deadline") as? Date
@@ -71,6 +77,29 @@ final class PowerManager: ObservableObject {
         case .none: break
         }
         applyAssertion()
+        clearPowerRequest()
+        applyLid()
+    }
+
+    // MARK: Gập nắp vẫn chạy
+
+    /// Helper tự trả lại nếu 20 giây không có nhịp, nên chỉ cần ghi lại mỗi 5 giây.
+    private func applyLid() {
+        lidBeat?.invalidate()
+        lidBeat = nil
+        guard !loading else { return }
+        guard lidClosedAwake else { clearPowerRequest(); return }
+        sendLid()
+        let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.sendLid() }
+        RunLoop.main.add(t, forMode: .common)
+        lidBeat = t
+    }
+
+    private func sendLid() { writePowerRequest("lid \(Int(Date().timeIntervalSince1970))\n") }
+
+    /// Gọi khi app thoát: trả lại ngay, không chờ hết 20 giây.
+    func releaseOnQuit() {
+        lidBeat?.invalidate()
         clearPowerRequest()
     }
 
@@ -184,6 +213,8 @@ final class PowerManager: ObservableObject {
         ticker?.invalidate()
         ticker = nil
         keepAwake = false     // nhả khóa thức trước khi tắt
+        let hadLid = lidClosedAwake
+        lidClosedAwake = false   // nắp gập mà vẫn khóa thức thì máy không ngủ được
         save()
         // Biến môi trường MACPULSE_DRYRUN: chỉ ghi log, không ngủ/tắt thật (để thử bảng đếm ngược).
         if ProcessInfo.processInfo.environment["MACPULSE_DRYRUN"] != nil {
@@ -192,7 +223,8 @@ final class PowerManager: ObservableObject {
         }
         switch act {
         case .sleep:
-            run("/usr/bin/pmset", ["sleepnow"])
+            // Helper cần tới 1 giây để nhả disablesleep, rồi mới ngủ được.
+            DispatchQueue.main.asyncAfter(deadline: .now() + (hadLid ? 2.5 : 0)) { self.run("/usr/bin/pmset", ["sleepnow"]) }
         case .shutdown:
             // Ghi yêu cầu cho helper: nếu sau 3 phút máy vẫn chưa tắt (có app chặn) thì helper cho máy ngủ.
             writePowerRequest("shutdown \(Int(Date().timeIntervalSince1970))\n")
@@ -267,6 +299,7 @@ final class PowerManager: ObservableObject {
         defaults.set(allowDisplaySleep, forKey: "power.allowDisplaySleep")
         defaults.set(action.rawValue, forKey: "power.action")
         defaults.set(idleMinutes, forKey: "power.idleMinutes")
+        defaults.set(lidClosedAwake, forKey: "power.lidClosedAwake")
         defaults.set(plan.rawValue, forKey: "power.plan")
         defaults.set(deadline, forKey: "power.deadline")
     }
