@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 1.1.1
+
+- Gập màn hình vẫn chạy: gập nắp thì helper tự tắt màn hình (trước đó macOS để màn hình sáng khi có khóa không ngủ). Mở nắp là màn hình sáng lại như thường.
+
 ## 1.1.0
 
 - Tab Hẹn giờ: công tắc "Gập màn hình vẫn chạy". Gập nắp thì màn hình tắt, máy vẫn chạy tiếp, cắm sạc hay dùng pin đều được; tắt công tắc là gập nắp máy ngủ như thường. Cần helper bản mới (bấm Cập nhật ngay trong thẻ). Thoát MacPulse hoặc app treo quá 20 giây thì máy tự trở lại bình thường.

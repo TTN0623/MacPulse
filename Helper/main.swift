@@ -10,6 +10,7 @@
 // nguội dưới 100°C thì trả lại đúng mức người dùng đặt.
 import Foundation
 import CryptoKit
+import IOKit
 
 let requestPath = "/Library/Application Support/MacPulse/fan-request"
 let powerPath = "/Library/Application Support/MacPulse/power-request"
@@ -192,10 +193,28 @@ func checkLidRequest() {
         lastLid = parts.count >= 2 && parts[0] == "lid" ? Double(parts[1]) : nil
     }
     let want = lastLid.map { Date().timeIntervalSince1970 - $0 <= staleAfter } ?? false
-    guard want != lidHeld, setDisableSleep(want) else { return }
-    lidHeld = want
-    if want { FileManager.default.createFile(atPath: lidMarkerPath, contents: nil) } else { try? FileManager.default.removeItem(atPath: lidMarkerPath) }
-    log(want ? "Gập nắp vẫn chạy: bật" : "Gập nắp vẫn chạy: tắt")
+    if want != lidHeld, setDisableSleep(want) {
+        lidHeld = want
+        if want { FileManager.default.createFile(atPath: lidMarkerPath, contents: nil) } else { try? FileManager.default.removeItem(atPath: lidMarkerPath) }
+        log(want ? "Gập nắp vẫn chạy: bật" : "Gập nắp vẫn chạy: tắt")
+    }
+    // Có disablesleep thì macOS không tự tắt màn hình khi gập nắp (thấy trên máy thật): tự ra lệnh tắt, nhắc lại mỗi 15 giây.
+    guard lidHeld, lidClosed() else { lastDim = .distantPast; return }
+    guard Date().timeIntervalSince(lastDim) >= 15 else { return }
+    lastDim = Date()
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+    p.arguments = ["displaysleepnow"]
+    try? p.run()
+}
+
+var lastDim = Date.distantPast
+
+func lidClosed() -> Bool {
+    let s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+    guard s != 0 else { return false }
+    defer { IOObjectRelease(s) }
+    return (IORegistryEntryCreateCFProperty(s, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool) ?? false
 }
 
 let sigQueue = DispatchQueue(label: "signals")
